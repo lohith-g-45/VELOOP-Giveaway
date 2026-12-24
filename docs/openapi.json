@@ -1,0 +1,131 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "VELOOP Giveaway API",
+    "version": "1.0.0",
+    "description": "Local implementation contract. VELOOP authentication and wallet integrations remain externally blocked."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000/api",
+      "description": "Local development"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "API and database health",
+        "responses": {
+          "200": { "description": "Ready" },
+          "503": { "description": "Degraded or database unavailable" }
+        }
+      }
+    },
+    "/v1/giveaways": {
+      "get": {
+        "summary": "List published giveaways",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["UPCOMING", "ACTIVE", "ENDED", "ARCHIVED"]
+            }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Giveaway list" },
+          "400": { "description": "Invalid status" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    },
+    "/v1/giveaways/{giveawayId}": {
+      "get": {
+        "summary": "Get a published giveaway",
+        "parameters": [
+          { "name": "giveawayId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Giveaway detail" },
+          "404": { "description": "Giveaway not found" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    },
+    "/v1/giveaways/{giveawayId}/winners": {
+      "get": {
+        "summary": "Get published public winners",
+        "parameters": [
+          { "name": "giveawayId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Published winner list" },
+          "409": { "description": "Winners not finalized" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    },
+    "/v1/giveaways/{giveawayId}/participate": {
+      "post": {
+        "summary": "Create authenticated giveaway participation",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "Idempotency-Key", "in": "header", "schema": { "type": "string", "maxLength": 200 } }
+        ],
+        "responses": {
+          "201": { "description": "Participation confirmed" },
+          "401": { "description": "Authentication required" },
+          "402": { "description": "Wallet debit failed" },
+          "409": { "description": "Duplicate or lifecycle conflict" },
+          "503": { "description": "Database or wallet unavailable" }
+        }
+      }
+    },
+    "/v1/giveaways/{giveawayId}/my-claim": {
+      "get": {
+        "summary": "Get current winner claim status",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Claim status" },
+          "403": { "description": "Caller is not a published winner" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    },
+    "/v1/giveaways/{giveawayId}/claim": {
+      "post": {
+        "summary": "Submit a winner-only prize claim",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Claim submitted" },
+          "403": { "description": "Caller is not a published winner" },
+          "409": { "description": "Claim already submitted or expired" },
+          "422": { "description": "Invalid claim fields" },
+          "503": { "description": "Database or claim encryption unavailable" }
+        }
+      }
+    },
+    "/v1/admin/giveaways": {
+      "post": {
+        "summary": "Create a giveaway",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Giveaway created" },
+          "403": { "description": "Administrator access required" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "VELOOP-provided token"
+      }
+    }
+  }
+}

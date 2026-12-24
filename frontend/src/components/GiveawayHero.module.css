@@ -1,0 +1,275 @@
+.hero {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  padding-block: clamp(2.5rem, 7vw, 5.5rem);
+}
+
+.container {
+  width: 100%;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+  align-items: center;
+  min-height: 540px;
+  overflow: hidden;
+  padding: clamp(2rem, 5vw, 4.5rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-surface);
+  background:
+    linear-gradient(135deg, rgb(155 118 232 / 6%), transparent 42%),
+    var(--color-surface);
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  max-width: 580px;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0 0 1.5rem;
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+}
+
+.eyebrowMark {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background-color: var(--color-gold);
+}
+
+.separator {
+  color: var(--color-text-muted);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: clamp(2.55rem, 4.1vw, 3.35rem);
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  line-height: 1.04;
+}
+
+.titleAccent {
+  display: block;
+  color: var(--color-accent-soft);
+}
+
+.description {
+  max-width: 45ch;
+  margin: 1.5rem 0 0;
+  color: var(--color-text-secondary);
+  font-size: clamp(1rem, 1.4vw, 1.1rem);
+  line-height: 1.75;
+}
+
+.cta {
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  margin-top: 2rem;
+  padding: 0.8rem 1.25rem;
+  border: 1px solid #9071c9;
+  border-radius: var(--radius-pill);
+  color: #fff;
+  background-color: #7252ad;
+  font-size: 0.95rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.cta:hover {
+  transform: translateY(-2px);
+  border-color: #aa8cda;
+  color: #fff;
+  background-color: #8060bc;
+}
+
+.cta:focus-visible {
+  outline: 2px solid var(--color-accent-soft);
+  outline-offset: 4px;
+}
+
+.artwork {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 410px;
+  place-items: center;
+  isolation: isolate;
+}
+
+.artwork::before {
+  position: absolute;
+  z-index: -1;
+  width: 90%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(117 83 170 / 15%) 0%,
+    rgb(117 83 170 / 5%) 45%,
+    transparent 72%
+  );
+  content: "";
+}
+
+.giftBox,
+.ticket {
+  position: absolute;
+  display: block;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.giftBox {
+  z-index: 0;
+  bottom: -1%;
+  left: -1%;
+  width: 53%;
+  transition: transform 320ms ease;
+}
+
+.ticket {
+  z-index: 1;
+  top: 0;
+  right: -5%;
+  width: 88%;
+  transition: transform 320ms ease;
+}
+
+.artwork:hover .giftBox {
+  transform: translateY(-3px);
+}
+
+.artwork:hover .ticket {
+  transform: translateY(-4px);
+}
+
+@media (max-width: 991.98px) {
+  .panel {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+    min-height: 470px;
+    padding: clamp(1.75rem, 4vw, 3rem);
+  }
+
+  .title {
+    font-size: clamp(2.5rem, 5.2vw, 3.25rem);
+  }
+
+  .artwork {
+    min-height: 350px;
+  }
+
+  .ticket {
+    right: -12%;
+    width: 98%;
+  }
+
+  .giftBox {
+    left: -8%;
+    width: 57%;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .hero {
+    padding-block: 2rem;
+  }
+
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
+    padding: clamp(1.5rem, 6vw, 2.5rem);
+  }
+
+  .content {
+    max-width: 620px;
+  }
+
+  .eyebrow {
+    margin-bottom: 1.15rem;
+    font-size: 0.67rem;
+    letter-spacing: 0.12em;
+  }
+
+  .title {
+    font-size: clamp(2.5rem, 9vw, 3.75rem);
+  }
+
+  .description {
+    margin-top: 1.15rem;
+  }
+
+  .cta {
+    margin-top: 1.5rem;
+  }
+
+  .artwork {
+    width: min(100%, 500px);
+    min-height: clamp(270px, 72vw, 380px);
+    margin: 0 auto -0.5rem;
+  }
+
+  .ticket {
+    top: 0;
+    right: -3%;
+    width: 91%;
+  }
+
+  .giftBox {
+    bottom: 0;
+    left: 0;
+    width: 50%;
+  }
+}
+
+@media (max-width: 400px) {
+  .eyebrow {
+    flex-wrap: wrap;
+    row-gap: 0.35rem;
+  }
+
+  .title {
+    font-size: 2.4rem;
+  }
+
+  .artwork {
+    min-height: 250px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta,
+  .giftBox,
+  .ticket {
+    transition: none;
+  }
+
+  .cta:hover,
+  .artwork:hover .giftBox,
+  .artwork:hover .ticket {
+    transform: none;
+  }
+}

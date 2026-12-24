@@ -1,0 +1,118 @@
+.header {
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+.headerInner {
+  position: relative;
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.brand:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 5px;
+  border-radius: var(--radius-small);
+}
+
+.brandMark {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border-accent);
+  border-radius: 12px;
+  color: var(--color-accent);
+  background: var(--color-surface-raised);
+}
+
+.brandText {
+  display: grid;
+  line-height: 1;
+  gap: 0.26rem;
+}
+
+.brandName {
+  font-size: 1rem;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+}
+
+.brandDescriptor {
+  color: var(--color-gold);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
+.navigation {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.navigation a {
+  color: var(--color-text-secondary);
+  font-size: 0.83rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.navigation a:hover {
+  color: var(--color-text-primary);
+}
+
+.menuToggle {
+  display: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  color: var(--color-text-primary);
+  background: var(--color-surface-raised);
+}
+
+@media (max-width: 575.98px) {
+  .headerInner {
+    min-height: 68px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .menuToggle {
+    display: grid;
+  }
+
+  .navigation {
+    display: none;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem 0.75rem;
+    padding: 0.25rem 0 0.85rem;
+  }
+
+  .navigationOpen {
+    display: grid;
+  }
+
+  .navigation a {
+    padding: 0.7rem 0.55rem;
+    border-radius: var(--radius-small);
+  }
+
+  .navigation a:focus-visible,
+  .navigation a:hover {
+    background: var(--color-surface-raised);
+  }
+}

@@ -1,0 +1,72 @@
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  min-height: 100dvh;
+  background: #f7f8f5;
+  color: #18372b;
+}
+
+.mark {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(24, 55, 43, 0.14);
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 18px 45px rgba(24, 55, 43, 0.1);
+  animation: settle 1.2s ease-in-out infinite alternate;
+}
+
+.brand {
+  margin: 8px 0 0;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.message {
+  margin: 0;
+  min-height: 24px;
+  color: #627168;
+  font-size: 0.9rem;
+}
+
+.progress {
+  width: 180px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dde5df;
+}
+
+.progress span {
+  display: block;
+  width: 45%;
+  height: 100%;
+  border-radius: inherit;
+  background: #6f8b7c;
+  animation: progress 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes settle {
+  from { transform: translateY(2px); }
+  to { transform: translateY(-4px); }
+}
+
+@keyframes progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(220%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark,
+  .progress span {
+    animation: none;
+  }
+}
