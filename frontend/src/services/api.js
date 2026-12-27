@@ -1,4 +1,8 @@
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '')
+import { resolveApiBaseUrl } from './apiBaseUrl.js'
+
+const apiBaseUrl = import.meta.env.PROD
+  ? resolveApiBaseUrl(true)
+  : resolveApiBaseUrl(false, import.meta.env.VITE_API_BASE_URL)
 
 async function request(path, options = {}) {
   if (!apiBaseUrl) {
