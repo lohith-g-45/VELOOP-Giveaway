@@ -61,11 +61,19 @@
   gap: clamp(0.75rem, 2vw, 1.5rem);
 }
 
-.navigation a {
+.navigation a,
+.navigation button {
   color: var(--color-text-secondary);
   font-size: 0.83rem;
   font-weight: 550;
   text-decoration: none;
+}
+
+.navigation button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .navigation a:hover {
@@ -89,7 +97,7 @@
   }
 }
 
-@media (max-width: 767.98px) {
+@media (max-width: 900px) {
   .menuToggle {
     display: grid;
   }

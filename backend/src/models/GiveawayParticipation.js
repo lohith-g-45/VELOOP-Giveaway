@@ -13,6 +13,10 @@ const schema = new mongoose.Schema({
 }, { timestamps: true })
 
 schema.index({ userId: 1, giveawayId: 1 }, { unique: true })
+schema.index(
+  { transactionId: 1 },
+  { unique: true, partialFilterExpression: { transactionId: { $type: 'objectId' } } },
+)
 schema.index({ giveawayId: 1, status: 1 })
 schema.index({ userId: 1, joinedAt: -1 })
 

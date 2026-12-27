@@ -58,20 +58,25 @@ See [architecture](docs/ARCHITECTURE.md), [API documentation](docs/API_DOCUMENTA
 | `GET` | `/api/v1/giveaways` | Public giveaway list |
 | `GET` | `/api/v1/giveaways/:giveawayId` | Public giveaway detail |
 | `GET` | `/api/v1/giveaways/:giveawayId/winners` | Published public winners |
-| `POST` | `/api/v1/giveaways/:giveawayId/participate` | Authenticated participation |
+| `POST` | `/api/v1/giveaways/:giveawayId/participate` | Authenticated, CSRF-protected participation request; production fails closed without a wallet integration |
+| `GET` | `/api/v1/giveaways/:giveawayId/my-status` | Authenticated caller's participation status |
+| `GET` | `/api/v1/giveaways/participations/me` | Authenticated caller's paginated participation history |
 | `GET` | `/api/v1/giveaways/:giveawayId/my-claim` | Authenticated winner-only claim status |
 | `POST` | `/api/v1/giveaways/:giveawayId/claim` | Authenticated winner-only claim submission |
+| `GET` | `/api/v1/admin/giveaways` | Protected paginated/admin listing |
 | `POST` | `/api/v1/admin/giveaways` | Protected giveaway creation |
 
 The formal machine-readable contract is [openapi.json](docs/openapi.json).
 
 ## Database design
 
-Core models are `Giveaway`, `GiveawayParticipation`, `GiveawayEntryTransaction`, `GiveawayWinner`, `PrizeClaim`, `FraudEvent`, and `AuditLog`. Prizes are event-scoped subdocuments. Duplicate participation and winner relationships use database uniqueness, while transactions protect local participation, publication, and claim updates.
+Core models are `Giveaway`, `GiveawayParticipation`, `GiveawayEntryTransaction`, `GiveawayWinner`, `PrizeClaim`, `FraudEvent`, and `AuditLog`. Prizes are event-scoped subdocuments. Unique indexes protect one participation per user/giveaway and transaction relationships; MongoDB transactions group participation, entry-transaction, and audit writes.
+
+Participation is limited to stored `ACTIVE` giveaways within their configured dates. The standalone app has no VELOOP wallet integration: configured VEs/SVEs/Tokens amounts are illustrative, no real or simulated balance is deducted, and production participation returns `WALLET_UNAVAILABLE` before writing records. User history shows only authenticated-user records and published winner information; no entry count is fabricated because the model does not track one.
 
 ## Security
 
-- Server-owned fee and currency configuration
+- Server-owned illustrative entry configuration; no standalone wallet or currency deductions
 - Verified-identity boundaries; client identities are never trusted
 - Test-only auth/wallet modes cannot run in production
 - AES-256-GCM claim data encryption
@@ -112,12 +117,14 @@ NODE_ENV=development
 MONGODB_URI=
 FRONTEND_URL=http://localhost:5173
 CLAIM_DATA_ENCRYPTION_KEY=
+CSRF_HMAC_SECRET=
 TEST_AUTH_TOKEN=
 TEST_WALLET_MODE=
 VITE_API_BASE_URL=http://localhost:3000/api
 ```
 
 Use placeholder values in `.env.example`; never commit real credentials.
+`CSRF_HMAC_SECRET` must be a dedicated base64-encoded 32-byte key. Generate it locally with `node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64'))"` and store it in a secret manager or local backend `.env`. Never reuse the claim-encryption key or commit the generated value.
 
 ## Demo mode
 
@@ -169,3 +176,6 @@ No verified project screenshots are currently included.
 ## License
 
 No license has been confirmed. License information should not be added until the repository owner makes a licensing decision.
+## Phase 7 winner and claim boundary
+
+Winner records are created only through the authenticated administrator manual-selection workflow. Public endpoints expose only published, privacy-safe winner displays and prize titles. Claims are AES-256-GCM encrypted at rest and restricted to the winning authenticated user and administrators. This standalone application does not deliver physical prizes or issue digital vouchers; administrators record manual fulfilment only after actual handling.

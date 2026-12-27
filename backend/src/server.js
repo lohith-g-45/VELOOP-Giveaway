@@ -24,6 +24,11 @@ async function shutdown(signal) {
 }
 
 async function startServer() {
+  if (config.isProduction && !config.mongodbUri) {
+    console.error('MONGODB_URI is required in production.')
+    process.exitCode = 1
+    return
+  }
   try {
     await connectToDatabase(config.mongodbUri)
   } catch {

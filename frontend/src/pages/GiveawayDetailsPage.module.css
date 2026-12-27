@@ -153,6 +153,7 @@
 }
 
 .join {
+  display: block;
   width: 100%;
   padding: 0.85rem 1rem;
   border: 1px solid var(--color-border);
@@ -160,6 +161,17 @@
   color: var(--color-text-muted);
   background: var(--color-surface-raised);
   font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+}
+
+.join:not(:disabled) {
+  color: var(--color-text-primary);
+}
+
+.join:disabled {
+  cursor: not-allowed;
+  opacity: 0.75;
 }
 
 .actionPanel p {
@@ -167,6 +179,19 @@
   color: var(--color-text-muted);
   font-size: 0.76rem;
   line-height: 1.5;
+}
+
+.accountLink {
+  display: inline-block;
+  margin-top: 0.65rem;
+  padding: 0;
+  border: 0;
+  color: var(--color-accent-soft);
+  background: transparent;
+  font-size: 0.78rem;
+  text-underline-offset: 0.2em;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .informationGrid {

@@ -9,8 +9,13 @@ import { authenticate } from '../middleware/authenticate.js'
 import { ApiError } from '../utils/apiError.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { sendSuccess } from '../utils/apiResponse.js'
+import { csrfProtection } from '../middleware/csrfProtection.js'
 
 const router = Router()
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store')
+  next()
+})
 
 function getClaimField(body, field, maxLength) {
   const value = body?.[field]
@@ -40,15 +45,24 @@ router.get('/:giveawayId/my-claim', authenticate, asyncHandler(async (req, res) 
     throw new ApiError(403, 'CLAIM_NOT_ALLOWED', 'You are not an eligible published winner.')
   }
   const claim = await PrizeClaim.findOne({ winnerId: winner._id }).lean()
+  const giveaway = await Giveaway.findById(winner.giveawayId).select('prizes').lean()
+  const prize = giveaway?.prizes?.find((item) => item._id.equals(winner.prizeId))
   return sendSuccess(res, claim ? {
     claimId: claim._id,
     status: claim.status,
     deadlineAt: claim.deadlineAt || winner.claimDeadlineAt || null,
     submittedAt: claim.submittedAt,
-  } : { status: 'NOT_SUBMITTED', deadlineAt: winner.claimDeadlineAt || null })
+    prizeId: winner.prizeId,
+    prizeType: prize?.prizeType || null,
+  } : {
+    status: 'NOT_SUBMITTED',
+    deadlineAt: winner.claimDeadlineAt || null,
+    prizeId: winner.prizeId,
+    prizeType: prize?.prizeType || null,
+  })
 }))
 
-router.post('/:giveawayId/claim', authenticate, asyncHandler(async (req, res) => {
+router.post('/:giveawayId/claim', authenticate, csrfProtection, asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.giveawayId)) {
     throw new ApiError(400, 'INVALID_GIVEAWAY_ID', 'Giveaway ID is invalid.')
   }
@@ -76,7 +90,7 @@ router.post('/:giveawayId/claim', authenticate, asyncHandler(async (req, res) =>
   }
 
   let privateClaimData
-  if (prize.prizeType === 'GIFT_CARD') {
+  if (prize.prizeType === 'GIFT_CARD' || prize.prizeType === 'DIGITAL') {
     const email = getClaimField(req.body, 'email', 254)
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new ApiError(422, 'INVALID_CLAIM', 'A valid email is required.')
@@ -90,6 +104,7 @@ router.post('/:giveawayId/claim', authenticate, asyncHandler(async (req, res) =>
       city: getClaimField(req.body, 'city', 100),
       state: getClaimField(req.body, 'state', 100),
       pinCode: getClaimField(req.body, 'pinCode', 20),
+      country: getClaimField(req.body, 'country', 100),
     }
   } else {
     privateClaimData = {}

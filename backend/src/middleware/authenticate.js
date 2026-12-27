@@ -1,7 +1,7 @@
 import { asyncHandler } from '../utils/asyncHandler.js'
-import { verifyAuthentication } from '../integrations/auth/velooppAuth.adapter.js'
+import { verifySessionToken } from '../services/sessionAuth.js'
 
 export const authenticate = asyncHandler(async (req, res, next) => {
-  req.auth = await verifyAuthentication(req)
+  req.auth = await verifySessionToken(req)
   next()
 })

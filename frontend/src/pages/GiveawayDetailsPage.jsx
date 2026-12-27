@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, BadgeCheck, Clock3, Gift, ShieldCheck, Users } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { giveaways, getGiveawayStatus } from '../data/giveaways.js'
 import styles from './GiveawayDetailsPage.module.css'
-import { giveawayApi } from '../services/api.js'
+import { accountApi, giveawayApi } from '../services/api.js'
+import { useAuth } from '../context/AuthContext.jsx'
 
 function useCurrentTime() {
   const [now, setNow] = useState(Date.now())
@@ -58,6 +59,12 @@ function GiveawayDetailsPage() {
   const [liveWinners, setLiveWinners] = useState([])
   const [winnersStatus, setWinnersStatus] = useState('idle')
   const [retry, setRetry] = useState(0)
+  const [participationState, setParticipationState] = useState('loading')
+  const [participationMessage, setParticipationMessage] = useState('')
+  const [participationRetry, setParticipationRetry] = useState(0)
+  const submissionLock = useRef(false)
+  const submissionKey = useRef(null)
+  const { user, csrfToken, loading: authLoading } = useAuth()
   const now = useCurrentTime()
 
   useEffect(() => {
@@ -104,6 +111,92 @@ function GiveawayDetailsPage() {
       })
     return () => { active = false }
   }, [liveGiveaway])
+
+  useEffect(() => {
+    let active = true
+    if (!liveGiveaway || authLoading) return () => { active = false }
+    if (!user) {
+      setParticipationState('signedOut')
+      setParticipationMessage('')
+      return () => { active = false }
+    }
+
+    setParticipationState('loading')
+    setParticipationMessage('')
+    accountApi.participationStatus(liveGiveaway._id)
+      .then((data) => {
+        if (!active) return
+        if (data.status === 'NOT_PARTICIPATING') {
+          setParticipationState('available')
+        } else {
+          setParticipationState('existing')
+          setParticipationMessage(data.status === 'CONFIRMED'
+            ? 'The backend reports an existing confirmed participation.'
+            : `The backend reports an existing ${data.status || 'unconfirmed'} participation.`)
+        }
+      })
+      .catch((error) => {
+        if (!active) return
+        if (error.status === 401) {
+          setParticipationState('signedOut')
+          setParticipationMessage('Sign in again to check your participation status.')
+          return
+        }
+        setParticipationState('unavailable')
+        setParticipationMessage(error.message || 'Your participation status could not be checked.')
+      })
+
+    return () => { active = false }
+  }, [liveGiveaway, user, authLoading, participationRetry])
+
+  async function submitParticipation() {
+    if (submissionLock.current || !liveGiveaway || !csrfToken) return
+    submissionLock.current = true
+    setParticipationState('submitting')
+    setParticipationMessage('')
+
+    try {
+      if (!submissionKey.current) {
+        submissionKey.current = globalThis.crypto?.randomUUID?.()
+        if (!submissionKey.current) {
+          throw new Error('Secure request support is unavailable in this browser.')
+        }
+      }
+
+      const data = await accountApi.participate(
+        liveGiveaway._id,
+        null,
+        liveGiveaway.prizes?.[0]?._id,
+        submissionKey.current,
+        csrfToken,
+      )
+      if (data?.status !== 'CONFIRMED' || !data.participationId) {
+        throw new Error('The backend did not confirm your participation.')
+      }
+
+      setParticipationState('confirmed')
+      setParticipationMessage('The backend confirmed your participation. This does not represent a VELOOP wallet payment or deduction.')
+    } catch (error) {
+      if (error.status === 401) {
+        setParticipationState('signedOut')
+        setParticipationMessage('Your session expired. Sign in again before participating.')
+      } else if (error.code === 'ALREADY_PARTICIPATING') {
+        setParticipationState('existing')
+        setParticipationMessage('The backend reports an existing participation for this giveaway.')
+      } else if (error.code === 'WALLET_UNAVAILABLE') {
+        setParticipationState('failed')
+        setParticipationMessage('Participation is unavailable because no wallet integration is configured. No entry or deduction was recorded.')
+      } else if (error.code === 'CSRF_INVALID') {
+        setParticipationState('failed')
+        setParticipationMessage('Your secure request state could not be verified. Reload the page and try again.')
+      } else {
+        setParticipationState('failed')
+        setParticipationMessage(error.message || 'The backend could not confirm your participation.')
+      }
+    } finally {
+      submissionLock.current = false
+    }
+  }
 
   if (apiStatus === 'loading') {
     return (
@@ -166,7 +259,7 @@ function GiveawayDetailsPage() {
   const statusDescription = {
     ACTIVE: isDemo
       ? 'This demo event is shown as live. The authoritative platform would validate participation server-side.'
-      : 'The backend currently marks this giveaway as active. Participation still requires configured account and wallet integrations.',
+      : 'The backend marks this giveaway as active. Participation is accepted only during its configured dates and requires an authenticated account.',
     UPCOMING: isDemo
       ? 'This demo event has not started. Participation is not available before its configured start.'
       : 'The backend currently marks this giveaway as upcoming.',
@@ -189,7 +282,7 @@ function GiveawayDetailsPage() {
         <div className={styles.content}>
           <p className={styles.eyebrow}>{status} / {isDemo ? giveaway.category : prizeType || 'GIVEAWAY'}</p>
           <h1 id="details-title">{displayName}</h1>
-          <p className={styles.description}>{displayDescription} Review the details below before deciding whether to take part.</p>
+          <p className={styles.description}>{displayDescription} Review the prize, illustrative entry configuration, eligibility and rules before deciding whether to take part.</p>
           <p className={styles.apiStatus} role="status">
             {isDemo
               ? 'Live API unavailable. Showing clearly marked demonstration content.'
@@ -205,16 +298,62 @@ function GiveawayDetailsPage() {
             <span><ShieldCheck size={17} /> Prize type: {prizeType || 'Not specified'}</span>
           </div>
           <div className={styles.fee}>
-            <span>Entry requirement</span>
+            <span>Illustrative entry configuration</span>
             <strong>{entryAmount == null ? 'Not configured' : `${entryAmount.toLocaleString()} ${entryCurrency}`}</strong>
           </div>
           <div className={styles.actionPanel}>
-            <button className={styles.join} type="button" disabled>
-              {isDemo ? 'Demo only — account unavailable' : 'Participation unavailable'}
-            </button>
-            <p>{isDemo
-              ? 'No authentication, wallet deduction, participation record or successful entry is created.'
-              : 'VELOOP authentication and wallet integrations are not configured. No fee is deducted and no entry is recorded.'}</p>
+            {isDemo ? (
+              <>
+                <button className={styles.join} type="button" disabled>Demo only — account unavailable</button>
+                <p>No authentication, wallet deduction, participation record or successful entry is created.</p>
+              </>
+            ) : status !== 'ACTIVE' ? (
+              <>
+                <button className={styles.join} type="button" disabled>
+                  {status === 'UPCOMING' ? 'Participation not open yet' : 'Participation closed'}
+                </button>
+                <p>{status === 'UPCOMING'
+                  ? 'You can participate only after this giveaway becomes active and within its configured period.'
+                  : 'This giveaway is not accepting participation.'}</p>
+              </>
+            ) : authLoading || participationState === 'loading' ? (
+              <>
+                <button className={styles.join} type="button" disabled>Checking participation status…</button>
+                <p role="status">Confirming your account and existing participation before enabling the request.</p>
+              </>
+            ) : participationState === 'signedOut' ? (
+              <>
+                <Link className={styles.join} to="/login">Sign in to participate</Link>
+                <p>Authentication is required. Participation is not recorded until the backend confirms it.</p>
+              </>
+            ) : participationState === 'existing' || participationState === 'confirmed' ? (
+              <>
+                <button className={styles.join} type="button" disabled>
+                  {participationState === 'confirmed' ? 'Participation confirmed' : 'Already participating'}
+                </button>
+                <p role="status">{participationMessage}</p>
+              </>
+            ) : participationState === 'unavailable' ? (
+              <>
+                <button className={styles.join} type="button" disabled>Participation status unavailable</button>
+                <p role="alert">{participationMessage}</p>
+                <button className={styles.accountLink} type="button" onClick={() => setParticipationRetry((value) => value + 1)}>Retry status check</button>
+              </>
+            ) : (
+              <>
+                <button
+                  className={styles.join}
+                  type="button"
+                  disabled={participationState === 'submitting' || !csrfToken}
+                  onClick={submitParticipation}
+                >
+                  {participationState === 'submitting' ? 'Submitting…' : 'Join giveaway'}
+                </button>
+                {participationMessage && <p role="alert">{participationMessage}</p>}
+                {!participationMessage && <p>Configured entry amounts are illustrative. No VELOOP wallet or real currency deduction is provided by this project.</p>}
+                {participationState !== 'submitting' && !csrfToken && <p role="alert">Your secure session is not ready. Reload the page to try again.</p>}
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -232,9 +371,9 @@ function GiveawayDetailsPage() {
         <section className={styles.rules} aria-labelledby="how-works-title">
           <h2 id="how-works-title">How this giveaway works</h2>
           <ol>
-            <li>Review the prize, fee, eligibility and rules.</li>
-            <li>Complete eligible activities and confirm your entry.</li>
-            <li>Participation is recorded by the authoritative platform service.</li>
+            <li>Review the prize, illustrative entry configuration, eligibility and rules.</li>
+            <li>Submit a participation request while the giveaway is active and within its configured period.</li>
+            <li>This standalone project does not process payments or simulate currency deductions; backend confirmation depends on configured services.</li>
             <li>After the event ends, winners are selected and announced.</li>
             <li>Only an authenticated winner can begin the appropriate claim flow.</li>
           </ol>
@@ -267,8 +406,8 @@ function GiveawayDetailsPage() {
             {liveWinners.map((winner) => {
               const winningPrize = giveaway.prizes?.find((item) => String(item._id) === String(winner.prizeId))
               return <li key={winner._id || `${winner.prizeId}-${winner.selectedAt}`}>
-                <strong>{winner.publicDisplayId || 'Winner announced'}</strong>
-                <span>{winningPrize?.name || displayName}</span>
+                <strong>{winner.displayName || winner.publicDisplayId || 'Winner announced'}</strong>
+                <span>{winner.prizeName || winningPrize?.name || displayName}</span>
               </li>
             })}
           </ul>

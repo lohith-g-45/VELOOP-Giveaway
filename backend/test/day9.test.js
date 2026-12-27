@@ -21,7 +21,7 @@ test('public giveaway summaries include confirmed counts and default empty count
   )
 })
 
-test('participation idempotency replays the stored fee and rejects key reuse for another prize', () => {
+test('participation idempotency replays illustrative entry configuration and rejects key reuse for another prize', () => {
   const transaction = {
     _id: 'transaction-one',
     giveawayId: 'giveaway-one',
@@ -41,7 +41,7 @@ test('participation idempotency replays the stored fee and rejects key reuse for
       participationId: 'participation-one',
       giveawayId: 'giveaway-one',
       status: 'CONFIRMED',
-      fee: { currency: 'SVEs', amount: 275 },
+      entryRequirement: { currency: 'SVEs', amount: 275, illustrative: true },
     },
   )
 

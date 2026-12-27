@@ -61,32 +61,83 @@
           { "name": "giveawayId", "in": "path", "required": true, "schema": { "type": "string" } }
         ],
         "responses": {
-          "200": { "description": "Published winner list" },
-          "409": { "description": "Winners not finalized" },
+          "200": { "description": "Public winner list; unpublished giveaways return an empty published-state response" },
+          "400": { "description": "Invalid giveaway identifier" },
+          "404": { "description": "Giveaway not found or unpublished" },
           "503": { "description": "Database unavailable" }
         }
       }
     },
     "/v1/giveaways/{giveawayId}/participate": {
       "post": {
-        "summary": "Create authenticated giveaway participation",
-        "security": [{ "bearerAuth": [] }],
+        "summary": "Request eligible giveaway participation",
+        "description": "Requires a valid session cookie and session-bound CSRF token. Only stored ACTIVE giveaways within their configured dates are eligible. Entry amounts are illustrative; production returns WALLET_UNAVAILABLE until an approved wallet adapter exists and creates no participation records.",
+        "security": [{ "sessionCookie": [] }],
         "parameters": [
-          { "name": "Idempotency-Key", "in": "header", "schema": { "type": "string", "maxLength": 200 } }
+          { "name": "giveawayId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "Idempotency-Key", "in": "header", "schema": { "type": "string", "maxLength": 200 } },
+          { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "prizeId": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Participation confirmed by the configured adapter; entryRequirement is illustrative and does not claim a payment" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "CSRF token rejected" },
+          "404": { "description": "Giveaway not found or unpublished" },
+          "409": { "description": "Duplicate or lifecycle conflict" },
+          "422": { "description": "Invalid prize configuration" },
+          "503": { "description": "Database unavailable or wallet integration unavailable" }
+        }
+      }
+    },
+    "/v1/giveaways/{giveawayId}/my-status": {
+      "get": {
+        "summary": "Get current user's participation status",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          { "name": "giveawayId", "in": "path", "required": true, "schema": { "type": "string" } }
         ],
         "responses": {
-          "201": { "description": "Participation confirmed" },
+          "200": { "description": "Caller-owned participation status and illustrative entry configuration" },
           "401": { "description": "Authentication required" },
-          "402": { "description": "Wallet debit failed" },
-          "409": { "description": "Duplicate or lifecycle conflict" },
-          "503": { "description": "Database or wallet unavailable" }
+          "404": { "description": "Giveaway not found or unpublished" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    },
+    "/v1/giveaways/participations/me": {
+      "get": {
+        "summary": "Get the authenticated user's paginated participation history",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 } }
+        ],
+        "responses": {
+          "200": { "description": "Caller-owned records with giveaway/prize details and published winner status; no user or transaction IDs are exposed" },
+          "400": { "description": "Invalid pagination" },
+          "401": { "description": "Authentication required" },
+          "503": { "description": "Database unavailable" }
         }
       }
     },
     "/v1/giveaways/{giveawayId}/my-claim": {
       "get": {
         "summary": "Get current winner claim status",
-        "security": [{ "bearerAuth": [] }],
+        "security": [{ "sessionCookie": [] }],
         "responses": {
           "200": { "description": "Claim status" },
           "403": { "description": "Caller is not a published winner" },
@@ -97,7 +148,11 @@
     "/v1/giveaways/{giveawayId}/claim": {
       "post": {
         "summary": "Submit a winner-only prize claim",
-        "security": [{ "bearerAuth": [] }],
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          { "name": "giveawayId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string" } }
+        ],
         "responses": {
           "201": { "description": "Claim submitted" },
           "403": { "description": "Caller is not a published winner" },
@@ -107,13 +162,150 @@
         }
       }
     },
+    "/v1/auth/csrf": {
+      "get": {
+        "summary": "Bootstrap pre-authentication CSRF",
+        "responses": {
+          "200": { "description": "Pre-authentication CSRF token" },
+          "403": { "description": "Origin not allowed" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    },
+    "/v1/auth/register": {
+      "post": {
+        "summary": "Register an application account",
+        "responses": {
+          "201": { "description": "Account created and session established" },
+          "409": { "description": "Email already registered" },
+          "422": { "description": "Invalid registration fields" }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "summary": "Log in with an application account",
+        "responses": {
+          "200": { "description": "Authenticated session established" },
+          "401": { "description": "Invalid credentials" },
+          "403": { "description": "CSRF or account unavailable" }
+        }
+      }
+    },
+    "/v1/auth/me": {
+      "get": {
+        "summary": "Get the authenticated session and user",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": { "description": "Caller identity and session CSRF token" },
+          "401": { "description": "Authentication required" }
+        }
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "summary": "Revoke the authenticated application session",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": { "description": "Session logged out" },
+          "401": { "description": "Authentication required" }
+        }
+      }
+    },
+    "/v1/auth/forgot-password": {
+      "post": {
+        "summary": "Password recovery placeholder",
+        "responses": {
+          "202": { "description": "Email delivery remains unavailable; no email was sent" },
+          "403": { "description": "Pre-authentication CSRF rejected" }
+        }
+      }
+    },
     "/v1/admin/giveaways": {
+      "get": {
+        "summary": "List giveaways for administration",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": { "description": "Paginated giveaway administration list" },
+          "403": { "description": "Administrator access required" },
+          "503": { "description": "Database unavailable" }
+        }
+      },
       "post": {
         "summary": "Create a giveaway",
-        "security": [{ "bearerAuth": [] }],
+        "security": [{ "sessionCookie": [] }],
         "responses": {
           "201": { "description": "Giveaway created" },
           "403": { "description": "Administrator access required" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    },
+    "/v1/admin/giveaways/{giveawayId}/winners/draft": {
+      "post": {
+        "summary": "Create private manual-administrator winner records",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          { "name": "giveawayId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "201": { "description": "Private winner records created" },
+          "403": { "description": "Administrator access required" },
+          "409": { "description": "Invalid lifecycle, duplicate, already published, or winner limit exceeded" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    },
+    "/v1/admin/giveaways/{giveawayId}/winners/publish": {
+      "patch": {
+        "summary": "Publish existing selected winner records",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          { "name": "giveawayId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Winner records published" },
+          "403": { "description": "Administrator access required" },
+          "409": { "description": "Invalid lifecycle or already published" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    },
+    "/v1/admin/claims": {
+      "get": {
+        "summary": "List prize claims for administrator review",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": { "description": "Paginated claim list" },
+          "403": { "description": "Administrator access required" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    },
+    "/v1/admin/claims/{claimId}": {
+      "get": {
+        "summary": "Get authorized administrator claim details",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          { "name": "claimId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Claim details and status" },
+          "403": { "description": "Administrator access required" },
+          "422": { "description": "Encrypted claim data unreadable" },
+          "503": { "description": "Database unavailable" }
+        }
+      },
+      "patch": {
+        "summary": "Transition a claim status",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          { "name": "claimId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Claim status updated" },
+          "403": { "description": "Administrator access required" },
+          "409": { "description": "Invalid claim status transition" },
           "503": { "description": "Database unavailable" }
         }
       }
@@ -121,10 +313,10 @@
   },
   "components": {
     "securitySchemes": {
-      "bearerAuth": {
-        "type": "http",
-        "scheme": "bearer",
-        "bearerFormat": "VELOOP-provided token"
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "app_session"
       }
     }
   }

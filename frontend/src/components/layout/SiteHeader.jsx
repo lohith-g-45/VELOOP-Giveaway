@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Gift, Menu, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext.jsx'
 import styles from './SiteHeader.module.css'
 
 function SiteHeader() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const menuButtonRef = useRef(null)
+  const { user, logout } = useAuth()
 
   useEffect(() => {
     if (!isMenuOpen) return undefined
@@ -58,7 +60,18 @@ function SiteHeader() {
           <Link to="/#giveaways" onClick={closeMenu}>Giveaways</Link>
           <Link to="/#how-title" onClick={closeMenu}>How it works</Link>
           <Link to="/#winners" onClick={closeMenu}>Winners</Link>
-          <Link to="/#faq-title" onClick={closeMenu}>FAQ</Link>
+          {user ? (
+            <>
+              <Link to="/dashboard" onClick={closeMenu}>Dashboard</Link>
+              {user.roles?.includes('ADMIN') && <Link to="/admin" onClick={closeMenu}>Admin</Link>}
+              <button type="button" onClick={() => { logout().catch(() => {}); closeMenu() }}>Logout</button>
+            </>
+          ) : (
+            <>
+              <Link to="/login" onClick={closeMenu}>Login</Link>
+              <Link to="/register" onClick={closeMenu}>Register</Link>
+            </>
+          )}
         </nav>
       </div>
     </header>

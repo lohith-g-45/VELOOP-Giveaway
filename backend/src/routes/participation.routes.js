@@ -3,6 +3,7 @@ import mongoose from 'mongoose'
 import { Giveaway } from '../models/Giveaway.js'
 import { GiveawayParticipation } from '../models/GiveawayParticipation.js'
 import { GiveawayEntryTransaction } from '../models/GiveawayEntryTransaction.js'
+import { GiveawayWinner } from '../models/GiveawayWinner.js'
 import { AuditLog } from '../models/AuditLog.js'
 import { authenticate } from '../middleware/authenticate.js'
 import { ApiError } from '../utils/apiError.js'
@@ -13,8 +14,11 @@ import {
   debitEntryFee,
 } from '../integrations/wallet/velooppWallet.adapter.js'
 import { deriveGiveawayStatus } from '../utils/lifecycle.js'
+import { csrfProtection } from '../middleware/csrfProtection.js'
 
 const router = Router()
+const ENTRY_CURRENCIES = new Set(['VEs', 'SVEs', 'Tokens'])
+const PRIZE_TYPES = new Set(['PHYSICAL', 'GIFT_CARD', 'DIGITAL'])
 
 function requireDatabase() {
   if (mongoose.connection.readyState !== 1) {
@@ -90,11 +94,91 @@ export function resolveParticipationReplay(transaction, participation, requested
     participationId: participation._id,
     giveawayId: transaction.giveawayId,
     status: participation.status,
-    fee: {
+    entryRequirement: {
       currency: transaction.currency,
       amount: transaction.amount,
+      illustrative: true,
     },
   }
+}
+
+export function validateParticipationRequest(body, rawIdempotencyKey) {
+  const requestBody = body === undefined ? {} : body
+  if (!requestBody || typeof requestBody !== 'object' || Array.isArray(requestBody)
+    || Object.keys(requestBody).some((key) => key !== 'prizeId')) {
+    throw new ApiError(400, 'INVALID_PARTICIPATION_REQUEST', 'The participation request is invalid.')
+  }
+
+  if (rawIdempotencyKey !== undefined
+    && (typeof rawIdempotencyKey !== 'string'
+      || rawIdempotencyKey.length > 200
+      || !rawIdempotencyKey.trim())) {
+    throw new ApiError(400, 'INVALID_IDEMPOTENCY_KEY', 'Idempotency key is invalid.')
+  }
+
+  return {
+    prizeId: requestBody.prizeId,
+    idempotencyKey: rawIdempotencyKey?.trim(),
+  }
+}
+
+export function assertGiveawayAcceptsParticipation(giveaway, now = new Date()) {
+  if (!giveaway) {
+    throw new ApiError(404, 'GIVEAWAY_NOT_FOUND', 'Giveaway was not found.')
+  }
+  if (giveaway.status === 'DRAFT') {
+    throw new ApiError(404, 'GIVEAWAY_NOT_FOUND', 'Giveaway was not found.')
+  }
+  if (giveaway.status !== 'ACTIVE') {
+    throw new ApiError(409, 'GIVEAWAY_NOT_ACTIVE', 'The giveaway is not active.')
+  }
+
+  const startAt = new Date(giveaway.startAt).getTime()
+  const endAt = new Date(giveaway.endAt).getTime()
+  if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= startAt) {
+    throw new ApiError(422, 'INVALID_GIVEAWAY_CONFIGURATION', 'The giveaway schedule is invalid.')
+  }
+
+  const nowTimestamp = now.getTime()
+  if (nowTimestamp < startAt) {
+    throw new ApiError(409, 'GIVEAWAY_NOT_ACTIVE', 'The giveaway has not started.')
+  }
+  if (nowTimestamp > endAt) {
+    throw new ApiError(409, 'GIVEAWAY_ENDED', 'The giveaway has ended.')
+  }
+  if (deriveGiveawayStatus(giveaway, now) !== 'ACTIVE') {
+    throw new ApiError(409, 'GIVEAWAY_NOT_ACTIVE', 'The giveaway is not active.')
+  }
+}
+
+export function assertValidPrizeConfiguration(prize) {
+  if (!prize
+    || typeof prize.name !== 'string'
+    || !prize.name.trim()
+    || !PRIZE_TYPES.has(prize.prizeType)
+    || !ENTRY_CURRENCIES.has(prize.entryCurrency)
+    || !Number.isFinite(prize.entryAmount)
+    || prize.entryAmount < 0
+    || !Number.isSafeInteger(prize.winnerCount)
+    || prize.winnerCount < 1) {
+    throw new ApiError(422, 'INVALID_PRIZE_CONFIGURATION', 'The giveaway prize configuration is invalid.')
+  }
+}
+
+export function parseParticipationHistoryPagination(query) {
+  const rawPage = query.page ?? '1'
+  const rawLimit = query.limit ?? '20'
+  if (typeof rawPage !== 'string' || !/^[1-9]\d*$/.test(rawPage)
+    || typeof rawLimit !== 'string' || !/^[1-9]\d*$/.test(rawLimit)) {
+    throw new ApiError(400, 'INVALID_PAGINATION', 'Participation history pagination is invalid.')
+  }
+
+  const page = Number(rawPage)
+  const limit = Number(rawLimit)
+  if (!Number.isSafeInteger(page) || !Number.isSafeInteger(limit) || limit > 50) {
+    throw new ApiError(400, 'INVALID_PAGINATION', 'Participation history pagination is invalid.')
+  }
+  return { page, limit }
 }
 
 async function findParticipationReplay({ idempotencyKey, userId, giveawayId, prizeId }) {
@@ -111,48 +195,33 @@ async function findParticipationReplay({ idempotencyKey, userId, giveawayId, pri
   return resolveParticipationReplay(transaction, participation, prizeId)
 }
 
-router.post('/:giveawayId/participate', authenticate, asyncHandler(async (req, res) => {
+router.post('/:giveawayId/participate', authenticate, csrfProtection, asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.giveawayId)) {
     throw new ApiError(400, 'INVALID_GIVEAWAY_ID', 'Giveaway ID is invalid.')
   }
   requireDatabase()
 
   const giveaway = await Giveaway.findById(req.params.giveawayId)
-  if (!giveaway || giveaway.status === 'DRAFT') {
+  if (!giveaway) {
     throw new ApiError(404, 'GIVEAWAY_NOT_FOUND', 'Giveaway was not found.')
   }
-  const effectiveStatus = deriveGiveawayStatus(giveaway)
-  if (effectiveStatus !== 'ACTIVE') {
-    throw new ApiError(409, 'GIVEAWAY_NOT_ACTIVE', 'The giveaway is not active.')
-  }
+  assertGiveawayAcceptsParticipation(giveaway)
 
-  const now = Date.now()
-  if (now < giveaway.startAt.getTime()) {
-    throw new ApiError(409, 'GIVEAWAY_NOT_ACTIVE', 'The giveaway has not started.')
-  }
-  if (now > giveaway.endAt.getTime()) {
-    throw new ApiError(409, 'GIVEAWAY_ENDED', 'The giveaway has ended.')
-  }
-
-  const prizeId = req.body?.prizeId
+  const { prizeId, idempotencyKey } = validateParticipationRequest(
+    req.body,
+    req.get('Idempotency-Key'),
+  )
+  const prizes = Array.isArray(giveaway.prizes) ? giveaway.prizes : []
   let prize
-  if (prizeId) {
-    if (!mongoose.isValidObjectId(prizeId)) {
+  if (prizeId !== undefined) {
+    if (typeof prizeId !== 'string' || !mongoose.isValidObjectId(prizeId)) {
       throw new ApiError(422, 'INVALID_PRIZE', 'Prize ID is invalid.')
     }
-    prize = giveaway.prizes.find((item) => item._id.equals(prizeId))
+    prize = prizes.find((item) => item._id.equals(prizeId))
   } else {
-    prize = giveaway.prizes[0]
+    prize = prizes[0]
   }
-  if (!prize) {
-    throw new ApiError(422, 'INVALID_PRIZE', 'The giveaway has no valid prize.')
-  }
-
-  const rawIdempotencyKey = req.get('Idempotency-Key')
-  if (rawIdempotencyKey && (rawIdempotencyKey.length > 200 || !rawIdempotencyKey.trim())) {
-    throw new ApiError(400, 'INVALID_IDEMPOTENCY_KEY', 'Idempotency key is invalid.')
-  }
-  const idempotencyKey = rawIdempotencyKey?.trim()
+  assertValidPrizeConfiguration(prize)
 
   const replay = await findParticipationReplay({
     idempotencyKey,
@@ -277,9 +346,10 @@ router.post('/:giveawayId/participate', authenticate, asyncHandler(async (req, r
     participationId: participation._id,
     giveawayId: giveaway._id,
     status: participation.status,
-    fee: {
+    entryRequirement: {
       currency: prize.entryCurrency,
       amount: prize.entryAmount,
+      illustrative: true,
     },
   }, 201)
 }))
@@ -307,18 +377,91 @@ router.get('/:giveawayId/my-status', authenticate, asyncHandler(async (req, res)
     participating: participation.status === 'CONFIRMED',
     participationId: participation._id,
     status: participation.status,
-    fee: { currency: participation.entryCurrency, amount: participation.entryAmount },
+    entryRequirement: {
+      currency: participation.entryCurrency,
+      amount: participation.entryAmount,
+      illustrative: true,
+    },
     joinedAt: participation.joinedAt,
   } : { participating: false, status: 'NOT_PARTICIPATING' })
 }))
 
 router.get('/participations/me', authenticate, asyncHandler(async (req, res) => {
   requireDatabase()
-  const items = await GiveawayParticipation.find({ userId: req.auth.userId })
-    .populate('giveawayId', 'title slug status startAt endAt')
-    .sort({ joinedAt: -1 })
-    .lean()
-  return sendSuccess(res, { items })
+  const { page, limit } = parseParticipationHistoryPagination(req.query)
+  const filter = { userId: req.auth.userId }
+  const [participations, total] = await Promise.all([
+    GiveawayParticipation.find(filter)
+      .populate('giveawayId', 'title slug status startAt endAt winnersPublished prizes.name prizes.prizeType')
+      .sort({ joinedAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    GiveawayParticipation.countDocuments(filter),
+  ])
+  const giveawayIds = participations
+    .filter((participation) => participation.giveawayId?.winnersPublished)
+    .map((participation) => participation.giveawayId._id)
+  const winners = giveawayIds.length
+    ? await GiveawayWinner.find({
+      giveawayId: { $in: giveawayIds },
+      userId: req.auth.userId,
+      status: 'PUBLISHED',
+    }).select('giveawayId prizeId publicDisplayId selectedAt').lean()
+    : []
+  const winnersByPrize = new Map(winners.map((winner) => [
+    `${winner.giveawayId}:${winner.prizeId}`,
+    winner,
+  ]))
+
+  const items = participations.map((participation) => {
+    const giveaway = participation.giveawayId
+    const prize = giveaway?.prizes?.find(
+      (item) => String(item._id) === String(participation.prizeId),
+    )
+    const winner = giveaway?.winnersPublished
+      ? winnersByPrize.get(`${giveaway._id}:${participation.prizeId}`)
+      : null
+
+    return {
+      id: participation._id.toString(),
+      status: participation.status,
+      joinedAt: participation.joinedAt,
+      entryRequirement: {
+        currency: participation.entryCurrency,
+        amount: participation.entryAmount,
+        illustrative: true,
+      },
+      giveaway: giveaway ? {
+        id: giveaway._id.toString(),
+        title: giveaway.title,
+        slug: giveaway.slug,
+        status: deriveGiveawayStatus(giveaway),
+        startAt: giveaway.startAt,
+        endAt: giveaway.endAt,
+      } : null,
+      prize: prize ? {
+        name: prize.name,
+        prizeType: prize.prizeType,
+      } : null,
+      winnerStatus: !giveaway
+        ? 'UNAVAILABLE'
+        : !giveaway.winnersPublished
+          ? 'NOT_PUBLISHED'
+          : winner ? 'PUBLISHED' : 'NO_PUBLISHED_RECORD',
+      ...(winner?.publicDisplayId ? { winnerDisplayId: winner.publicDisplayId } : {}),
+    }
+  })
+
+  return sendSuccess(res, {
+    items,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  })
 }))
 
 export default router

@@ -14,6 +14,10 @@ const schema = new mongoose.Schema({
 schema.index({ userId: 1, createdAt: -1 })
 schema.index({ giveawayId: 1, createdAt: -1 })
 schema.index(
+  { participationId: 1 },
+  { unique: true, partialFilterExpression: { participationId: { $type: 'objectId' } } },
+)
+schema.index(
   { userId: 1, giveawayId: 1, idempotencyKey: 1 },
   { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } },
 )

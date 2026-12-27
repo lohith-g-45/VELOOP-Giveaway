@@ -26,3 +26,5 @@ npm run preview
 ```
 
 Deploy the frontend build to approved static hosting and the backend to approved Node hosting. Use HTTPS, monitoring, centralized logs, secret rotation, database backups, health/readiness checks, and staged rollback.
+
+The frontend is a Vite SPA. Static hosting must rewrite non-file routes such as `/dashboard`, `/admin`, `/login`, `/giveaways/:slug`, and `/giveaways/:slug/claim` to `index.html` while preserving static asset paths. Do not use `npm run preview` as a production server.

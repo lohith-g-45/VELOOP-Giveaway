@@ -109,18 +109,35 @@ router.get('/slug/:slug/winners', asyncHandler(async (req, res) => {
   const giveaway = await Giveaway.findOne({
     slug: req.params.slug,
     status: { $ne: 'DRAFT' },
-  }).select('_id winnersPublished').lean()
+  }).select('_id title prizes winnersPublished winnersFinalizedAt').lean()
   if (!giveaway) {
     throw new ApiError(404, 'GIVEAWAY_NOT_FOUND', 'Giveaway was not found or is not published.')
   }
   if (!giveaway.winnersPublished) {
-    throw new ApiError(409, 'WINNERS_NOT_FINALIZED', 'Winners have not been published for this giveaway.')
+    return sendSuccess(res, {
+      items: [],
+      publicationStatus: 'UNPUBLISHED',
+      publicationDate: null,
+      giveawayTitle: giveaway.title,
+    })
   }
   const winners = await GiveawayWinner.find({
     giveawayId: giveaway._id,
     status: 'PUBLISHED',
   }).select('prizeId publicDisplayId selectedAt status -_id').lean()
-  return sendSuccess(res, { items: winners })
+  const prizeNames = new Map((giveaway.prizes || []).map((prize) => [prize._id.toString(), prize.name]))
+  return sendSuccess(res, {
+    items: winners.map((winner) => ({
+      prizeId: winner.prizeId,
+      prizeName: prizeNames.get(winner.prizeId.toString()) || 'Prize details unavailable',
+      displayName: winner.publicDisplayId || 'Winner announced',
+      selectedAt: winner.selectedAt,
+      publicationStatus: 'PUBLISHED',
+    })),
+    publicationStatus: 'PUBLISHED',
+    publicationDate: giveaway.winnersFinalizedAt || null,
+    giveawayTitle: giveaway.title,
+  })
 }))
 
 router.get('/:giveawayId/winners', asyncHandler(async (req, res) => {
@@ -131,18 +148,35 @@ router.get('/:giveawayId/winners', asyncHandler(async (req, res) => {
   const giveaway = await Giveaway.findOne({
     _id: req.params.giveawayId,
     status: { $ne: 'DRAFT' },
-  }).select('_id winnersPublished').lean()
+  }).select('_id title prizes winnersPublished winnersFinalizedAt').lean()
   if (!giveaway) {
     throw new ApiError(404, 'GIVEAWAY_NOT_FOUND', 'Giveaway was not found or is not published.')
   }
   if (!giveaway.winnersPublished) {
-    throw new ApiError(409, 'WINNERS_NOT_FINALIZED', 'Winners have not been published for this giveaway.')
+    return sendSuccess(res, {
+      items: [],
+      publicationStatus: 'UNPUBLISHED',
+      publicationDate: null,
+      giveawayTitle: giveaway.title,
+    })
   }
   const winners = await GiveawayWinner.find({
     giveawayId: giveaway._id,
     status: 'PUBLISHED',
   }).select('prizeId publicDisplayId selectedAt status -_id').lean()
-  return sendSuccess(res, { items: winners })
+  const prizeNames = new Map((giveaway.prizes || []).map((prize) => [prize._id.toString(), prize.name]))
+  return sendSuccess(res, {
+    items: winners.map((winner) => ({
+      prizeId: winner.prizeId,
+      prizeName: prizeNames.get(winner.prizeId.toString()) || 'Prize details unavailable',
+      displayName: winner.publicDisplayId || 'Winner announced',
+      selectedAt: winner.selectedAt,
+      publicationStatus: 'PUBLISHED',
+    })),
+    publicationStatus: 'PUBLISHED',
+    publicationDate: giveaway.winnersFinalizedAt || null,
+    giveawayTitle: giveaway.title,
+  })
 }))
 
 export default router
