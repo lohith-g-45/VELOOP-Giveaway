@@ -17,15 +17,15 @@ async function mockAuthApi(page, {
 } = {}) {
   const calls = []
 
-  await page.route('http://localhost:3000/api/v1/auth/**', async (route) => {
+  await page.route('**/api/v1/auth/**', async (route) => {
     const request = route.request()
     const origin = request.headers().origin
     const corsHeaders = {
-      'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'content-type, x-csrf-token',
     }
+    if (origin) corsHeaders['Access-Control-Allow-Origin'] = origin
 
     if (request.method() === 'OPTIONS') {
       await route.fulfill({ status: 204, headers: corsHeaders })
@@ -46,6 +46,9 @@ async function mockAuthApi(page, {
       return
     }
     if (path.endsWith('/csrf')) {
+      expect(request.method()).toBe('POST')
+      expect(request.headers()['content-type']).toBe('application/json')
+      expect(origin).toBe('http://127.0.0.1:4173')
       calls.push('csrf')
       await route.fulfill({
         status: bootstrapStatus,
@@ -62,6 +65,7 @@ async function mockAuthApi(page, {
     }
 
     calls.push(path.endsWith('/register') ? 'register' : 'login')
+    expect(request.headers().cookie || '').toContain('app_pre_auth=mock-state')
     expect(request.headers()['x-csrf-token']).toBe(preAuthToken)
     await route.fulfill({
       status: submitStatus,

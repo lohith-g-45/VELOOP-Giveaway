@@ -163,7 +163,7 @@
       }
     },
     "/v1/auth/csrf": {
-      "get": {
+      "post": {
         "summary": "Bootstrap pre-authentication CSRF",
         "responses": {
           "200": { "description": "Pre-authentication CSRF token" },

@@ -34,7 +34,8 @@ const authRateLimit = rateLimit({
   limit: 10,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => req.method === 'GET' && ['/csrf', '/me'].includes(req.path),
+  skip: (req) => (req.method === 'POST' && req.path === '/csrf')
+    || (req.method === 'GET' && req.path === '/me'),
   handler: (req, res) => res.status(429).json({
     error: {
       code: 'RATE_LIMITED',
@@ -89,7 +90,7 @@ export function buildPublicRegistrationUser({ name, email, passwordHash }) {
   }
 }
 
-router.get('/csrf', csrfBootstrapRateLimit, asyncHandler(async (req, res) => {
+router.post('/csrf', csrfBootstrapRateLimit, asyncHandler(async (req, res) => {
   if (!hasAllowedOrigin(req)) {
     throw new ApiError(403, 'CSRF_INVALID', 'The request origin is not allowed.')
   }

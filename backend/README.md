@@ -46,7 +46,7 @@ npm test
 - `src/server.js` awaits database startup before listening when a URI is supplied. When it is absent, it starts health-only mode and database-dependent routes return `503`.
 - Error responses use a consistent envelope and do not expose stack traces or internal details. Helmet adds browser security headers, and disallowed CORS origins receive no allow-origin header.
 - CSRF tokens are deterministically HMAC-derived from the session ID and its unpredictable token hash. `GET /api/v1/auth/me` returns the session's stable token without writing session state; session expiry or revocation still blocks requests through authentication.
-- Login and registration first call `GET /api/v1/auth/csrf`. Its short-lived HttpOnly pre-auth cookie is bound to a one-time CSRF token; the backend stores only a hash of the cookie state and atomically consumes it before processing credentials or registration data.
+- Login and registration first call `POST /api/v1/auth/csrf`. Its short-lived HttpOnly pre-auth cookie is bound to a one-time CSRF token; the backend stores only a hash of the cookie state and atomically consumes it before processing credentials or registration data.
 
 ## Environment variables
 

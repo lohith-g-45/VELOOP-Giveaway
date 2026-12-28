@@ -77,7 +77,7 @@ export const accountApi = {
 export const authApi = {
   preAuthCsrf: async () => {
     try {
-      return await request('/v1/auth/csrf')
+      return await request('/v1/auth/csrf', { method: 'POST' })
     } catch (error) {
       const bootstrapError = new Error(
         'Could not prepare a secure authentication request. Check your connection and try again.',

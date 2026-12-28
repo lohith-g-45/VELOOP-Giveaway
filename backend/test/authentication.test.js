@@ -32,6 +32,7 @@ async function getPreAuthState() {
   mongoose.connection.readyState = 1
   try {
     const response = await fetch(`${baseUrl}/api/v1/auth/csrf`, {
+      method: 'POST',
       headers: { Origin: 'http://localhost:5173' },
     })
     const body = await response.json()
@@ -136,6 +137,17 @@ test('session model stores hashed material and TTL expiry', () => {
   assert.equal(Session.schema.path('csrfTokenHash'), undefined)
   assert.equal(session.revokedAt, null)
   assert.equal(Session.schema.path('expiresAt').options.index.expireAfterSeconds, 0)
+})
+
+test('GET is no longer accepted for pre-authentication CSRF bootstrap', async () => {
+  const stateCount = preAuthStates.size
+  const response = await fetch(`${baseUrl}/api/v1/auth/csrf`, {
+    method: 'GET',
+    headers: { Origin: 'http://localhost:5173' },
+  })
+
+  assert.equal(response.status, 404)
+  assert.equal(preAuthStates.size, stateCount)
 })
 
 test('registration and login fail safely without MongoDB', async () => {

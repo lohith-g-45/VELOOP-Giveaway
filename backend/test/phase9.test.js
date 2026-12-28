@@ -5,7 +5,8 @@ import { test } from 'node:test'
 test('OpenAPI contract includes application session auth and public winner privacy behavior', async () => {
   const openapi = JSON.parse(await readFile(new URL('../../docs/openapi.json', import.meta.url), 'utf8'))
 
-  assert.ok(openapi.paths['/v1/auth/csrf'])
+  assert.ok(openapi.paths['/v1/auth/csrf'].post)
+  assert.equal(openapi.paths['/v1/auth/csrf'].get, undefined)
   assert.ok(openapi.paths['/v1/auth/forgot-password'])
   assert.ok(openapi.paths['/v1/admin/giveaways'])
   assert.ok(openapi.paths['/v1/admin/giveaways'].post.security[0].sessionCookie)

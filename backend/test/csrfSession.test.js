@@ -58,7 +58,10 @@ async function requestPreAuthBootstrap({
   if (origin) headers.Origin = origin
   if (cookies.length) headers.Cookie = cookies.join('; ')
 
-  const response = await fetch(`${baseUrl}/api/v1/auth/csrf`, { headers })
+  const response = await fetch(`${baseUrl}/api/v1/auth/csrf`, {
+    method: 'POST',
+    headers,
+  })
   const body = await response.json()
   const setCookie = response.headers.get('set-cookie')
   return {

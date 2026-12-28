@@ -46,7 +46,10 @@ async function bootstrap({ preAuthCookie, sessionToken, origin = config.frontend
   ].filter(Boolean)
   if (cookies.length) headers.Cookie = cookies.join('; ')
 
-  const response = await fetch(`${baseUrl}/api/v1/auth/csrf`, { headers })
+  const response = await fetch(`${baseUrl}/api/v1/auth/csrf`, {
+    method: 'POST',
+    headers,
+  })
   const body = await response.json()
   const setCookie = response.headers.get('set-cookie')
   return {
@@ -202,6 +205,16 @@ test('bootstrap requires the configured Origin', async () => {
   assert.equal(missing.response.status, 403)
   const incorrect = await bootstrap({ origin: 'https://untrusted.example' })
   assert.equal(incorrect.response.status, 403)
+})
+
+test('POST bootstrap accepts the configured Origin without requiring an existing CSRF token', async () => {
+  const stateCount = preAuthStates.size
+  const csrf = await bootstrap()
+
+  assert.equal(csrf.response.status, 200)
+  assert.match(csrf.body.data.csrfToken, /^[A-Za-z0-9_-]{43}$/)
+  assert.ok(csrf.preAuthCookie)
+  assert.equal(preAuthStates.size, stateCount + 1)
 })
 
 test('login succeeds despite valid, expired, revoked, and malformed app_session cookies', async () => {

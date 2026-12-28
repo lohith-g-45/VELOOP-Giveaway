@@ -21,7 +21,7 @@ Errors use a safe `error.code`, friendly `error.message`, and request ID.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/auth/csrf` | Obtain a short-lived pre-authentication CSRF token and HttpOnly state cookie before login or registration. |
+| POST | `/auth/csrf` | Obtain a short-lived pre-authentication CSRF token and HttpOnly state cookie before login or registration. |
 | POST | `/auth/register` | Register with `X-CSRF-Token` from `/auth/csrf`. |
 | POST | `/auth/login` | Log in with `X-CSRF-Token` from `/auth/csrf`. |
 | GET | `/auth/me` | Return the authenticated user and stable session-bound CSRF token. |
