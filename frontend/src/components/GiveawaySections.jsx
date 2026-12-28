@@ -122,6 +122,30 @@ export function GiveawayStats() {
   const now = useCurrentTime()
   const active = giveaways.find((giveaway) => getGiveawayStatus(giveaway, now) === 'ACTIVE')
   const upcoming = giveaways.find((giveaway) => getGiveawayStatus(giveaway, now) === 'UPCOMING')
+  const [live, setLive] = useState(null)
+  useEffect(() => {
+    let mounted = true
+    giveawayApi.list()
+      .then((data) => { if (mounted && Array.isArray(data?.items)) setLive(data.items) })
+      .catch(() => {})
+    return () => { mounted = false }
+  }, [])
+
+  if (live) {
+    const open = live.filter((item) => item.status === 'ACTIVE')
+    const next = [...open].sort((a, b) => Date.parse(a.endAt) - Date.parse(b.endAt))[0]
+    const entries = live.reduce((sum, item) => sum + (item.participantCount || 0), 0)
+    const rewards = live.filter((item) => item.winnersPublished)
+      .flatMap((item) => item.prizes || []).reduce((sum, prize) => sum + (prize.winnerCount || 0), 0)
+    return (
+      <section className={styles.stats} aria-label="Giveaway statistics">
+        <div className={styles.stat}><Gift size={18} /><strong>{open.length}</strong><span>Active giveaways</span></div>
+        <div className={styles.stat}><Users size={18} /><strong>{entries.toLocaleString()}</strong><span>Confirmed entries</span></div>
+        <div className={styles.stat}><Trophy size={18} /><strong>{rewards.toLocaleString()}</strong><span>Prizes in announced events</span></div>
+        <div className={styles.stat}><Clock3 size={18} /><strong>{next ? <Countdown giveaway={{ ...next, isLive: true }} compact /> : 'No live event'}</strong><span>Next closing event</span></div>
+      </section>
+    )
+  }
   const timedGiveaway = active || upcoming
 
   return (
@@ -183,7 +207,7 @@ function PrizeAction({ giveaway, status, onNotify, noticeId }) {
           onClick={() => onNotify(giveaway.id)}
           aria-describedby={noticeId === giveaway.id ? `${giveaway.id}-notice` : undefined}
         >
-          <span><Bell size={16} /> Get ready</span>
+          <span><Bell size={16} /> Notify Me</span>
           <ArrowRight size={16} />
         </button>
         {noticeId === giveaway.id && (
@@ -215,7 +239,7 @@ function PrizeAction({ giveaway, status, onNotify, noticeId }) {
 
   return (
     <Link className={styles.detailsLink} to={`/giveaways/${giveaway.id}`}>
-      <span>View details</span>
+      <span>Join Now{giveaway.fee == null ? '' : ` · ${giveaway.fee.toLocaleString()} ${giveaway.currency}`}</span>
       <ArrowRight size={16} />
     </Link>
   )
@@ -265,7 +289,7 @@ export function GiveawayListings() {
         endAt: event.endAt,
         fee: prize?.entryAmount,
         currency: prize?.entryCurrency,
-        image: null,
+        image: giveaways.find((item) => item.id === event.slug)?.image || null,
         category: prize?.prizeType || 'Giveaway',
         participants: Number.isSafeInteger(event.participantCount) ? event.participantCount : null,
         winners: prize?.winnerCount,
