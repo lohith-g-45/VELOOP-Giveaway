@@ -64,6 +64,7 @@ function GiveawayDetailsPage() {
   const [participationRetry, setParticipationRetry] = useState(0)
   const submissionLock = useRef(false)
   const submissionKey = useRef(null)
+  const confirmDialog = useRef(null)
   const { user, csrfToken, loading: authLoading } = useAuth()
   const now = useCurrentTime()
 
@@ -275,8 +276,8 @@ function GiveawayDetailsPage() {
       <div className={styles.detailGrid}>
         <div className={styles.imagePanel}>
           <span className={styles.badge}>EXCLUSIVE GIVEAWAY</span>
-          {isDemo && giveaway.image
-            ? <img src={giveaway.image} alt={`${displayName} prize`} />
+          {staticGiveaway?.image
+            ? <img src={staticGiveaway.image} alt={`${displayName} prize`} />
             : <div className={styles.imagePlaceholder} role="img" aria-label={`${displayName} prize image unavailable`}><Gift size={56} /></div>}
         </div>
         <div className={styles.content}>
@@ -345,9 +346,9 @@ function GiveawayDetailsPage() {
                   className={styles.join}
                   type="button"
                   disabled={participationState === 'submitting' || !csrfToken}
-                  onClick={submitParticipation}
+                  onClick={() => confirmDialog.current?.showModal()}
                 >
-                  {participationState === 'submitting' ? 'Submitting…' : 'Join giveaway'}
+                  {participationState === 'submitting' ? 'Joining Giveaway…' : `Join Giveaway – ${entryAmount?.toLocaleString()} ${entryCurrency}`}
                 </button>
                 {participationMessage && <p role="alert">{participationMessage}</p>}
                 {!participationMessage && <p>Configured entry amounts are illustrative. No VELOOP wallet or real currency deduction is provided by this project.</p>}
@@ -357,6 +358,17 @@ function GiveawayDetailsPage() {
           </div>
         </div>
       </div>
+
+      <dialog ref={confirmDialog} className="rounded-4 border-0 p-4 shadow" aria-labelledby="confirm-title">
+        <h2 id="confirm-title" className="h4">Confirm Participation</h2>
+        <p>{displayName}</p>
+        <p>Entry fee: <strong>{entryAmount?.toLocaleString()} {entryCurrency}</strong></p>
+        <p>By continuing, you confirm that you have reviewed the giveaway rules and terms.</p>
+        <div className="d-flex gap-2 justify-content-end">
+          <button type="button" className="btn btn-outline-secondary" onClick={() => confirmDialog.current.close()}>Cancel</button>
+          <button type="button" className="btn btn-primary" onClick={() => { confirmDialog.current.close(); submitParticipation() }}>Confirm &amp; Join</button>
+        </div>
+      </dialog>
 
       <div className={styles.informationGrid}>
         <section className={styles.rules} aria-labelledby="prize-information-title">

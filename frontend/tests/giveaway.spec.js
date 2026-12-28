@@ -46,14 +46,11 @@ test('dashboard redirects unauthenticated users to login', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
 })
 
-test('claim screen provides physical and digital forms without submission', async ({ page }) => {
+test('claim screen hides the form until a winner is verified', async ({ page }) => {
   await page.goto('/giveaways/demo-giveaway/claim')
   await expect(page.getByRole('heading', { name: 'Claim information' })).toBeVisible()
   await expect(page.getByText('Eligibility not verified')).toBeVisible()
-  await page.getByRole('tab', { name: 'Digital prize' }).click()
-  await expect(page.getByRole('textbox', { name: 'Recipient email', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Review claim' }).click()
-  await expect(page.getByText('Enter a valid recipient email.')).toBeVisible()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
 })
 
 test('mobile navigation opens and closes accessibly', async ({ page }) => {

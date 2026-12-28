@@ -133,13 +133,8 @@ export default function PrizeClaimPage() {
         </aside>
 
         <div className={styles.formPanel}>
-          <div className={styles.typeTabs} role="tablist" aria-label="Prize type">
-            <button type="button" role="tab" aria-selected={isPhysical} onClick={() => { setPrizeType('physical'); setErrors({}); }}>Physical prize</button>
-            <button type="button" role="tab" aria-selected={!isPhysical} onClick={() => { setPrizeType('digital'); setErrors({}); }}>Digital prize</button>
-          </div>
-
           <form onSubmit={validate} noValidate>
-            {isPhysical ? (
+            {!giveawayId ? null : isPhysical ? (
               <div className={styles.fields}>
                 <Field label="Recipient name" name="recipientName" value={values.recipientName} onChange={update} error={errors.recipientName} />
                 <Field label="Contact details" name="phone" value={values.phone} onChange={update} error={errors.phone} />
@@ -169,9 +164,7 @@ export default function PrizeClaimPage() {
               <button className={styles.submit} type="submit" disabled={!csrfToken || submissionLocked.current}>
                 {status === 'submitting' ? 'Submitting…' : 'Submit claim'}
               </button>
-            ) : (
-              <button className={styles.submit} type="submit" disabled={status === 'checking'}>Review claim</button>
-            )}
+            ) : null}
           </form>
         </div>
       </div>

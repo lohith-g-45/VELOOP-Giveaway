@@ -127,14 +127,14 @@ test('participation submits once, shows loading, and confirms only a successful 
   })
 
   await page.goto('/giveaways/phase-six-active')
-  const button = page.getByRole('button', { name: 'Join giveaway' })
+  const button = page.getByRole('button', { name: /^Join Giveaway/ })
   await expect(button).toBeVisible()
-  const click = button.click()
-  await expect(page.getByRole('button', { name: 'Submitting…' })).toBeVisible()
-  await page.getByRole('button', { name: 'Submitting…' }).evaluate((element) => {
+  await button.click()
+  await page.getByRole('button', { name: 'Confirm & Join' }).click()
+  await expect(page.getByRole('button', { name: 'Joining Giveaway…' })).toBeVisible()
+  await page.getByRole('button', { name: 'Joining Giveaway…' }).evaluate((element) => {
     element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   })
-  await click
 
   await expect(page.getByText(/The backend confirmed your participation/)).toBeVisible()
   expect(submissions).toBe(1)
@@ -150,11 +150,12 @@ test('backend wallet rejection is visible and never presented as successful part
     }),
   })
   await page.goto('/giveaways/phase-six-active')
-  await page.getByRole('button', { name: 'Join giveaway' }).click()
+  await page.getByRole('button', { name: /^Join Giveaway/ }).click()
+  await page.getByRole('button', { name: 'Confirm & Join' }).click()
 
   await expect(page.getByRole('alert')).toContainText('No entry or deduction was recorded')
   await expect(page.getByText(/backend confirmed your participation/i)).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Join giveaway' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^Join Giveaway/ })).toBeEnabled()
 })
 
 test('existing pending participation prevents another submission', async ({ page }) => {
@@ -175,7 +176,7 @@ test('upcoming giveaway does not expose a participation action', async ({ page }
   await page.goto('/giveaways/phase-six-active')
 
   await expect(page.getByRole('button', { name: 'Participation not open yet' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Join giveaway' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Join Giveaway/ })).toHaveCount(0)
 })
 
 test('dashboard renders an empty participation history from the API', async ({ page }) => {
