@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://velop-giveaway-bmgf.onrender.com/api/:path*"
+      "destination": "https://veloop-giveaway-bmgf.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
